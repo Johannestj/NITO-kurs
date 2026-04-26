@@ -1,0 +1,88 @@
+@using TaskManager.Models
+
+<!-- Level 3: Filter panel -->
+<div class="card mb-4 shadow-sm">
+    <div class="card-header">
+        <strong>🔍 Filter Tasks</strong>
+    </div>
+    <div class="card-body">
+        <div class="row g-3">
+            <div class="col-sm-4">
+                <label class="form-label">Search</label>
+                <input type="text" class="form-control" placeholder="Search title or description..."
+                       value="@SearchText" @oninput="OnSearchChanged" />
+            </div>
+            <div class="col-sm-4">
+                <label class="form-label">Category</label>
+                <select class="form-select" value="@CategoryFilter" @onchange="OnCategoryChanged">
+                    <option value="">All Categories</option>
+                    @foreach (var cat in Enum.GetValues<TaskCategory>())
+                    {
+                        <option value="@cat">@cat</option>
+                    }
+                </select>
+            </div>
+            <div class="col-sm-4">
+                <label class="form-label">Status</label>
+                <select class="form-select" value="@StatusFilter" @onchange="OnStatusChanged">
+                    <option value="">All Statuses</option>
+                    <option value="@Models.TaskStatus.Todo">To Do</option>
+                    <option value="@Models.TaskStatus.Doing">In Progress</option>
+                    <option value="@Models.TaskStatus.Done">Done</option>
+                </select>
+            </div>
+        </div>
+        @if (HasActiveFilters)
+        {
+            <div class="mt-2">
+                <button class="btn btn-sm btn-outline-secondary" @onclick="ClearFilters">
+                    ✕ Clear Filters
+                </button>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter] public string? SearchText { get; set; }
+    [Parameter] public TaskCategory? CategoryFilter { get; set; }
+    [Parameter] public Models.TaskStatus? StatusFilter { get; set; }
+
+    [Parameter] public EventCallback<string?> SearchTextChanged { get; set; }
+    [Parameter] public EventCallback<TaskCategory?> CategoryFilterChanged { get; set; }
+    [Parameter] public EventCallback<Models.TaskStatus?> StatusFilterChanged { get; set; }
+
+    private bool HasActiveFilters =>
+        !string.IsNullOrWhiteSpace(SearchText) ||
+        CategoryFilter.HasValue ||
+        StatusFilter.HasValue;
+
+    private Task OnSearchChanged(ChangeEventArgs e)
+    {
+        var value = e.Value?.ToString();
+        return SearchTextChanged.InvokeAsync(string.IsNullOrWhiteSpace(value) ? null : value);
+    }
+
+    private Task OnCategoryChanged(ChangeEventArgs e)
+    {
+        var value = e.Value?.ToString();
+        if (Enum.TryParse<TaskCategory>(value, out var cat))
+            return CategoryFilterChanged.InvokeAsync(cat);
+        return CategoryFilterChanged.InvokeAsync(null);
+    }
+
+    private Task OnStatusChanged(ChangeEventArgs e)
+    {
+        var value = e.Value?.ToString();
+        if (Enum.TryParse<Models.TaskStatus>(value, out var status))
+            return StatusFilterChanged.InvokeAsync(status);
+        return StatusFilterChanged.InvokeAsync(null);
+    }
+
+    private async Task ClearFilters()
+    {
+        await SearchTextChanged.InvokeAsync(null);
+        await CategoryFilterChanged.InvokeAsync(null);
+        await StatusFilterChanged.InvokeAsync(null);
+    }
+}

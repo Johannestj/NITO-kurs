@@ -1,0 +1,59 @@
+@using TaskManager.Models
+@using TaskManager.Services
+
+<div class="card mb-3 shadow-sm task-card task-card--@Task.Status.ToString().ToLower()">
+    <div class="card-body">
+        <div class="d-flex justify-content-between align-items-start">
+            <div class="flex-grow-1 me-3">
+                <h5 class="card-title mb-1 @(Task.Status == Models.TaskStatus.Done ? "text-decoration-line-through text-muted" : "")">
+                    @Task.Title
+                </h5>
+                @if (!string.IsNullOrWhiteSpace(Task.Description))
+                {
+                    <p class="card-text text-muted small mb-2">@Task.Description</p>
+                }
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <StatusBadge Status="@Task.Status" />
+                    <span class="badge bg-light text-dark border">@Task.Category</span>
+                    <small class="text-muted">@Task.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")</small>
+                </div>
+            </div>
+            <div class="d-flex flex-column gap-1 align-items-end">
+                <!-- Status quick-change buttons -->
+                @if (Task.Status != Models.TaskStatus.Todo)
+                {
+                    <button class="btn btn-outline-secondary btn-sm" @onclick="() => ChangeStatus(Models.TaskStatus.Todo)" title="Mark as To Do">
+                        ← To Do
+                    </button>
+                }
+                @if (Task.Status != Models.TaskStatus.Doing)
+                {
+                    <button class="btn btn-outline-warning btn-sm" @onclick="() => ChangeStatus(Models.TaskStatus.Doing)" title="Mark as In Progress">
+                        ▶ Doing
+                    </button>
+                }
+                @if (Task.Status != Models.TaskStatus.Done)
+                {
+                    <button class="btn btn-outline-success btn-sm" @onclick="() => ChangeStatus(Models.TaskStatus.Done)" title="Mark as Done">
+                        ✓ Done
+                    </button>
+                }
+                <button class="btn btn-outline-danger btn-sm mt-1" @onclick="OnDelete" title="Delete task">
+                    🗑
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public TaskItem Task { get; set; } = default!;
+    [Parameter] public EventCallback<(Guid Id, Models.TaskStatus Status)> OnStatusChanged { get; set; }
+    [Parameter] public EventCallback<Guid> OnDeleted { get; set; }
+
+    private Task ChangeStatus(Models.TaskStatus newStatus)
+        => OnStatusChanged.InvokeAsync((Task.Id, newStatus));
+
+    private Task OnDelete()
+        => OnDeleted.InvokeAsync(Task.Id);
+}

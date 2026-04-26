@@ -1,0 +1,125 @@
+@using TaskManager.Models
+
+<div class="card mb-4 shadow-sm">
+    <div class="card-header bg-primary text-white">
+        <strong>@(IsEditing ? "Edit Task" : "Add New Task")</strong>
+    </div>
+    <div class="card-body">
+        <EditForm Model="@_model" OnValidSubmit="HandleSubmit">
+            <DataAnnotationsValidator />
+
+            <div class="mb-3">
+                <label class="form-label fw-semibold">Title <span class="text-danger">*</span></label>
+                <InputText class="form-control" @bind-Value="_model.Title" placeholder="What needs to be done?" />
+                <ValidationMessage For="() => _model.Title" />
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label fw-semibold">Description</label>
+                <InputTextArea class="form-control" @bind-Value="_model.Description" rows="2"
+                               placeholder="Optional details..." />
+            </div>
+
+            <!-- Level 2: Category and Status -->
+            <div class="row g-3 mb-3">
+                <div class="col-sm-6">
+                    <label class="form-label fw-semibold">Category</label>
+                    <InputSelect class="form-select" @bind-Value="_model.Category">
+                        @foreach (var cat in Enum.GetValues<TaskCategory>())
+                        {
+                            <option value="@cat">@cat</option>
+                        }
+                    </InputSelect>
+                </div>
+                <div class="col-sm-6">
+                    <label class="form-label fw-semibold">Status</label>
+                    <InputSelect class="form-select" @bind-Value="_model.Status">
+                        @foreach (var status in Enum.GetValues<Models.TaskStatus>())
+                        {
+                            <option value="@status">@StatusLabel(status)</option>
+                        }
+                    </InputSelect>
+                </div>
+            </div>
+
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-primary">
+                    @(IsEditing ? "Save Changes" : "Add Task")
+                </button>
+                @if (IsEditing)
+                {
+                    <button type="button" class="btn btn-outline-secondary" @onclick="Cancel">Cancel</button>
+                }
+            </div>
+        </EditForm>
+    </div>
+</div>
+
+@code {
+    [Parameter] public TaskItem? EditTask { get; set; }
+    [Parameter] public EventCallback<TaskItem> OnSubmit { get; set; }
+    [Parameter] public EventCallback OnCancelled { get; set; }
+
+    private TaskFormModel _model = new();
+    private bool IsEditing => EditTask is not null;
+
+    protected override void OnParametersSet()
+    {
+        if (EditTask is not null)
+        {
+            _model = new TaskFormModel
+            {
+                Title       = EditTask.Title,
+                Description = EditTask.Description,
+                Category    = EditTask.Category,
+                Status      = EditTask.Status
+            };
+        }
+    }
+
+    private async Task HandleSubmit()
+    {
+        var item = EditTask is not null
+            ? new TaskItem
+            {
+                Id          = EditTask.Id,
+                CreatedAt   = EditTask.CreatedAt,
+                Title       = _model.Title,
+                Description = _model.Description,
+                Category    = _model.Category,
+                Status      = _model.Status
+            }
+            : new TaskItem
+            {
+                Title       = _model.Title,
+                Description = _model.Description,
+                Category    = _model.Category,
+                Status      = _model.Status
+            };
+
+        await OnSubmit.InvokeAsync(item);
+
+        if (!IsEditing)
+            _model = new TaskFormModel();
+    }
+
+    private Task Cancel() => OnCancelled.InvokeAsync();
+
+    private static string StatusLabel(Models.TaskStatus s) => s switch
+    {
+        Models.TaskStatus.Todo  => "To Do",
+        Models.TaskStatus.Doing => "In Progress",
+        Models.TaskStatus.Done  => "Done",
+        _                       => s.ToString()
+    };
+
+    private class TaskFormModel
+    {
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Title is required.")]
+        [System.ComponentModel.DataAnnotations.MaxLength(200, ErrorMessage = "Title cannot exceed 200 characters.")]
+        public string Title { get; set; } = string.Empty;
+        public string Description { get; set; } = string.Empty;
+        public TaskCategory Category { get; set; } = TaskCategory.Other;
+        public Models.TaskStatus Status { get; set; } = Models.TaskStatus.Todo;
+    }
+}
