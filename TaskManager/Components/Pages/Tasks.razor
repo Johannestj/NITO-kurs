@@ -1,0 +1,160 @@
+@page "/tasks"
+@using TaskManager.Models
+@using TaskManager.Services
+@using TaskManager.Components.Tasks
+@rendermode InteractiveServer
+@inject TaskService TaskSvc
+@implements IDisposable
+
+<PageTitle>Smart Task Manager</PageTitle>
+
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1 class="h2 mb-0">📋 Smart Task Manager</h1>
+        <button class="btn btn-primary" @onclick="ToggleForm">
+            @(_showForm ? "✕ Cancel" : "+ New Task")
+        </button>
+    </div>
+
+    <!-- Task Form -->
+    @if (_showForm)
+    {
+        <TaskForm OnSubmit="HandleTaskSubmit" OnCancelled="() => _showForm = false" />
+    }
+
+    <!-- Summary bar -->
+    <div class="row g-2 mb-4">
+        <div class="col-6 col-md-3">
+            <div class="card text-center border-secondary">
+                <div class="card-body py-2">
+                    <div class="fs-4 fw-bold">@_allTasks.Count</div>
+                    <small class="text-muted">Total</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card text-center border-secondary">
+                <div class="card-body py-2">
+                    <div class="fs-4 fw-bold text-secondary">@CountByStatus(Models.TaskStatus.Todo)</div>
+                    <small class="text-muted">To Do</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card text-center border-warning">
+                <div class="card-body py-2">
+                    <div class="fs-4 fw-bold text-warning">@CountByStatus(Models.TaskStatus.Doing)</div>
+                    <small class="text-muted">In Progress</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card text-center border-success">
+                <div class="card-body py-2">
+                    <div class="fs-4 fw-bold text-success">@CountByStatus(Models.TaskStatus.Done)</div>
+                    <small class="text-muted">Done</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Level 3: Filters -->
+    <TaskFilter
+        SearchText="@_searchText"
+        CategoryFilter="@_categoryFilter"
+        StatusFilter="@_statusFilter"
+        SearchTextChanged="@(v => { _searchText = v; _ = LoadTasksAsync(); })"
+        CategoryFilterChanged="@(v => { _categoryFilter = v; _ = LoadTasksAsync(); })"
+        StatusFilterChanged="@(v => { _statusFilter = v; _ = LoadTasksAsync(); })" />
+
+    <!-- Task List -->
+    @if (_isLoading)
+    {
+        <div class="text-center py-5">
+            <div class="spinner-border text-primary" role="status"></div>
+            <div class="mt-2 text-muted">Loading tasks...</div>
+        </div>
+    }
+    else if (!_filteredTasks.Any())
+    {
+        <div class="text-center py-5 text-muted">
+            <div class="display-6">📭</div>
+            <p class="mt-2">
+                @if (_allTasks.Count == 0)
+                {
+                    <span>No tasks yet. Click <strong>+ New Task</strong> to get started!</span>
+                }
+                else
+                {
+                    <span>No tasks match the current filters.</span>
+                }
+            </p>
+        </div>
+    }
+    else
+    {
+        <div class="mb-2 text-muted small">
+            Showing @_filteredTasks.Count of @_allTasks.Count task(s)
+        </div>
+        @foreach (var task in _filteredTasks)
+        {
+            <TaskCard
+                Task="@task"
+                OnStatusChanged="HandleStatusChanged"
+                OnDeleted="HandleDeleted" />
+        }
+    }
+</div>
+
+@code {
+    private List<TaskItem> _allTasks = new();
+    private List<TaskItem> _filteredTasks = new();
+    private bool _showForm;
+    private bool _isLoading = true;
+
+    // Level 3: Filter state
+    private string? _searchText;
+    private TaskCategory? _categoryFilter;
+    private Models.TaskStatus? _statusFilter;
+
+    protected override async Task OnInitializedAsync()
+    {
+        TaskSvc.TasksChanged += OnTasksChanged;
+        await LoadTasksAsync();
+    }
+
+    private void OnTasksChanged() => InvokeAsync(LoadTasksAsync);
+
+    private async Task LoadTasksAsync()
+    {
+        _isLoading = true;
+        StateHasChanged();
+
+        _allTasks = (await TaskSvc.GetAllTasksAsync()).ToList();
+        _filteredTasks = (await TaskSvc.GetFilteredTasksAsync(
+            _categoryFilter, _statusFilter, _searchText)).ToList();
+
+        _isLoading = false;
+        StateHasChanged();
+    }
+
+    private async Task HandleTaskSubmit(TaskItem task)
+    {
+        await TaskSvc.AddTaskAsync(task.Title, task.Description, task.Category, task.Status);
+        _showForm = false;
+    }
+
+    private async Task HandleStatusChanged((Guid Id, Models.TaskStatus Status) args)
+        => await TaskSvc.UpdateStatusAsync(args.Id, args.Status);
+
+    private async Task HandleDeleted(Guid id)
+        => await TaskSvc.DeleteTaskAsync(id);
+
+    private void ToggleForm() => _showForm = !_showForm;
+
+    private int CountByStatus(Models.TaskStatus status)
+        => _allTasks.Count(t => t.Status == status);
+
+    public void Dispose()
+        => TaskSvc.TasksChanged -= OnTasksChanged;
+}

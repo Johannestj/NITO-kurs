@@ -1,0 +1,23 @@
+@using TaskManager.Models
+
+<span class="badge @BadgeClass">@Label</span>
+
+@code {
+    [Parameter, EditorRequired] public Models.TaskStatus Status { get; set; }
+
+    private string BadgeClass => Status switch
+    {
+        Models.TaskStatus.Todo  => "bg-secondary",
+        Models.TaskStatus.Doing => "bg-warning text-dark",
+        Models.TaskStatus.Done  => "bg-success",
+        _                       => "bg-secondary"
+    };
+
+    private string Label => Status switch
+    {
+        Models.TaskStatus.Todo  => "To Do",
+        Models.TaskStatus.Doing => "In Progress",
+        Models.TaskStatus.Done  => "Done",
+        _                       => Status.ToString()
+    };
+}
